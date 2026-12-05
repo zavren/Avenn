@@ -4,7 +4,7 @@ import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebas
 import { getFunctions } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyDNLCHiXjEBbZTLwsRYr-KvPqeVmLI3D9M",
+  apiKey: "AIzaSyDNLHCiXjEBbZTLwsRYr-KvPqeVmLI3D9M",
   authDomain: "somnia-by-mtaaniweb.firebaseapp.com",
   projectId: "somnia-by-mtaaniweb",
   storageBucket: "somnia-by-mtaaniweb.firebasestorage.app",
