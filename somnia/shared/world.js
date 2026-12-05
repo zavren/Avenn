@@ -98,15 +98,100 @@ export function initializeWorld(canvas, onPause = () => {}) {
     scenes.push({ group: g, water, points, camera: [0, 4.5, 19], look: [0, 2, -32], fog: 0x9b8e91, density: .008, background: 0x8f8794, light: 0xffd8a2, sun: sunDisc, halo });
   }
 
-  // 01 — Origin: original reference is the lone tree, still water and first light.
+  // 01 — Origin: an inhabitable island, open water and first light.
   {
-    const g = new THREE.Group(); worldRoot.add(g); const water = addWater(g, 210, 190, 0x486a7b);
-    const island = addMesh(g, new THREE.IcosahedronGeometry(1, 3), mat(0x514b46, 1), 0, -.1, -15, 8.5, 1.5, 6.5);
-    for (let i = 0; i < 28; i++) { const a = i * 2.4, r = 3 + (i % 5) * .9; addMesh(g, new THREE.DodecahedronGeometry(.6 + (i % 3) * .18, 0), mats.rockLight, Math.cos(a) * r, -.1, -15 + Math.sin(a) * r, 1.2, .7, 1); }
-    const tree = addTree(g, 0, -15, 1.12, true);
-    addMountain(g, -37, -55, 14, 0x7b7882, 12); addMountain(g, -15, -66, 19, 0x8c8390, 15); addMountain(g, 20, -61, 16, 0x777786, 13); addMountain(g, 44, -47, 12, 0x676f80, 11);
-    const sunDisc = addMesh(g, new THREE.SphereGeometry(2.7, 32, 24), mats.warm, 14, 10, -72); const halo = addSymbolRing(g, 14, 10, -72, 4.5, 0xe5c58e); halo.rotation.x = .2;
-    scenes.push({ group: g, water, tree, sun: sunDisc, halo, camera: [0, 4.4, 17], look: [0, 2.8, -17], fog: 0xb5a0a0, density: .007, background: 0x9c8e9b, light: 0xffd7a0 });
+    const g = new THREE.Group(); worldRoot.add(g);
+    const water = addWater(g, 250, 230, 0x486a7b);
+    // A broad, irregular island with a layered shoreline rather than a single floating rock.
+    const islandMat = mat(0x514b46, 1);
+    const island = addMesh(g, new THREE.IcosahedronGeometry(1, 5), islandMat, 0, -.05, -13, 14.5, 1.45, 21.5);
+    island.rotation.y = .18;
+    const shelf = addMesh(g, new THREE.IcosahedronGeometry(1, 4), mat(0x696057, 1), -1.2, .18, -14.5, 11.6, .72, 15.5);
+    shelf.rotation.y = -.12;
+    const upperEarth = addMesh(g, new THREE.IcosahedronGeometry(1, 4), mat(0x6c695b, 1), -1.2, .58, -15, 8.8, .52, 11.2);
+    upperEarth.rotation.y = .2;
+    // Broken shoreline stones and exposed rock shelves.
+    for (let i = 0; i < 72; i++) {
+      const a = i * 2.399, r = 9.2 + (i % 7) * .82;
+      const x = Math.cos(a) * r, z = -13 + Math.sin(a) * r * 1.12;
+      const rock = addMesh(g, new THREE.DodecahedronGeometry(.55 + (i % 4) * .22, 1), i % 3 ? mats.rockLight : mats.stone, x, -.08 + (i % 3) * .08, z, 1.1 + (i % 3) * .3, .65 + (i % 4) * .16, 1.0 + (i % 2) * .3);
+      rock.rotation.set(i * .21, i * .73, i * .13);
+    }
+    // A natural, uneven path of flatter stones leading from the arrival shore toward the tree.
+    for (let i = 0; i < 13; i++) {
+      const z = 5 - i * 1.72, x = Math.sin(i * .55) * 1.35;
+      const step = addMesh(g, new THREE.DodecahedronGeometry(.9, 1), mat(i % 2 ? 0x81796b : 0x6d6a61, 1), x, .12, z, 1.15, .22, .92);
+      step.rotation.y = i * .47;
+    }
+    // Tree and its visible root structure.
+    const tree = new THREE.Group(); tree.position.set(-1.5, 0, -15.5); g.add(tree);
+    const trunkMat = mat(0x44362f, 1), foliageMat = mat(0x4c5144, 1), foliageLight = mat(0x66634f, 1);
+    const trunk = addMesh(tree, new THREE.CylinderGeometry(.22, .48, 8.2, 12), trunkMat, 0, 4.1, 0);
+    trunk.rotation.z = -.035;
+    for (let i = 0; i < 9; i++) {
+      const angle = i * 2.399, height = 3.6 + (i % 4) * 1.05;
+      const branch = addMesh(tree, new THREE.CylinderGeometry(.045, .16, 3.1 + (i % 3) * .35, 8), trunkMat, Math.cos(angle)*1.0, height, Math.sin(angle)*.45);
+      branch.rotation.z = -Math.cos(angle)*.65; branch.rotation.x = Math.sin(angle)*.28;
+    }
+    for (let i = 0; i < 34; i++) {
+      const angle = i * 2.399, ring = Math.sqrt(i / 34), x = Math.cos(angle) * (3.1 * ring), z = Math.sin(angle) * (2.25 * ring);
+      const y = 7.0 + Math.sin(angle * 1.7) * .85 + (1-ring)*.7;
+      const crown = addMesh(tree, new THREE.IcosahedronGeometry(.9 + (i%4)*.18, 2), i%5===0 ? foliageLight : foliageMat, x, y, z, 1.15, .82, 1.0);
+      crown.rotation.set(i*.13, angle, i*.07);
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = i * Math.PI * 2 / 7;
+      const root = addMesh(g, new THREE.CylinderGeometry(.12, .32, 3.7, 7), mats.trunk, -1.5 + Math.cos(a) * 1.25, .28, -15.5 + Math.sin(a) * 1.25, 1, 1, 1);
+      root.rotation.z = Math.cos(a) * .5; root.rotation.x = Math.sin(a) * .45;
+    }
+    // Small shoreline grasses and reeds, grouped in restrained clusters.
+    const grassMat = mat(0x68745f, 1), reedMat = mat(0x9a8c69, 1);
+    for (let i = 0; i < 44; i++) {
+      const a = i * 2.17, r = 5.5 + (i % 6) * .75;
+      const x = -1.2 + Math.cos(a) * r, z = -14 + Math.sin(a) * r * .82;
+      for (let j = 0; j < 3; j++) {
+        const blade = addMesh(g, new THREE.ConeGeometry(.09 + j * .015, 1.1 + (i % 3) * .35, 5), i % 4 ? grassMat : reedMat, x + (j - 1) * .16, .75, z + (j % 2) * .12);
+        blade.rotation.z = (j - 1) * .22;
+      }
+    }
+    // Distant mountain ranges with layered silhouettes and a few low islands.
+    addMountain(g, -49, -65, 18, 0x89828a, 15); addMountain(g, -25, -78, 22, 0x9b9098, 18);
+    addMountain(g, 4, -83, 19, 0x8d8792, 16); addMountain(g, 33, -73, 21, 0x7b7e89, 17); addMountain(g, 58, -57, 16, 0x6e7783, 14);
+    for (let i = 0; i < 5; i++) {
+      const x = -48 + i * 24, z = -48 - (i % 2) * 12;
+      addMesh(g, new THREE.IcosahedronGeometry(1, 3), mat(0x586a70, 1), x, -.2, z, 8 + (i % 3) * 2, .8, 5 + (i % 2) * 2);
+    }
+    // First light: a low sun, a broad atmospheric halo and restrained shafts of light.
+    const sunDisc = addMesh(g, new THREE.SphereGeometry(3.15, 40, 32), mats.warm, 15, 12.5, -91);
+    const halo = addSymbolRing(g, 15, 12.5, -91, 5.4, 0xe5c58e); halo.rotation.x = .2;
+    const sunGlow = new THREE.PointLight(0xffd7a0, 1.5, 95, 1.7); sunGlow.position.set(15, 11, -75); g.add(sunGlow);
+    // Broken bands of reflected first light stretch toward the visitor across the water.
+    const reflectionBands = [];
+    for (let i = 0; i < 9; i++) {
+      const width = .35 + (8-i)*.17, length = 2.5 + (i%3)*1.7;
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(width, length), new THREE.MeshBasicMaterial({ color: 0xf1c88d, transparent: true, opacity: .075 + (i%3)*.018, depthWrite: false, side: THREE.DoubleSide }));
+      band.rotation.x = -Math.PI/2; band.position.set(14 - (i%2)*.35, -.22 + i*.001, -74 + i*5.4); g.add(band); reflectionBands.push(band);
+    }
+    const shafts = [];
+    for (let i = 0; i < 3; i++) {
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(5 + i * 2, 48, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xf6d9ad, transparent: true, opacity: .035, depthWrite: false, side: THREE.DoubleSide }));
+      beam.position.set(13 + i * 2.4, 7, -58 - i * 2); beam.rotation.z = -.18; beam.rotation.x = Math.PI; g.add(beam); shafts.push(beam);
+    }
+    // Quiet details to discover: a weathered circular stone aperture and a spiral-like carved stone.
+    const aperture = new THREE.Group(); aperture.position.set(8.2, .8, -19.5); aperture.rotation.y = -.28; g.add(aperture);
+    const apertureStone = mat(0x77736c, .92);
+    addMesh(aperture, new THREE.TorusGeometry(1.45, .22, 12, 64), apertureStone, 0, 1.45, 0);
+    addMesh(aperture, new THREE.BoxGeometry(.38, 2.9, .5), apertureStone, -1.45, 1.45, 0);
+    addMesh(aperture, new THREE.BoxGeometry(.38, 2.9, .5), apertureStone, 1.45, 1.45, 0);
+    const carvedStone = new THREE.Group(); carvedStone.position.set(-8.2, .45, -23); g.add(carvedStone);
+    addMesh(carvedStone, new THREE.DodecahedronGeometry(1.1, 1), mat(0x77736a, .95), 0, .2, 0, 1.15, .7, 1);
+    const carvedSpiral = new THREE.Mesh(new THREE.TorusKnotGeometry(.48, .035, 120, 8, 2, 5), mats.gold); carvedSpiral.position.set(0, 1.03, .02); carvedSpiral.rotation.x = .4; carvedStone.add(carvedSpiral);
+    // Small glints that drift above the waterline, not collectible objects.
+    const moteCount = 180, motePositions = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) { motePositions[i*3] = (Math.random()-.5)*46; motePositions[i*3+1] = .6+Math.random()*5; motePositions[i*3+2] = -8-Math.random()*38; }
+    const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions,3));
+    const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xf4d9a8, size: .075, transparent: true, opacity: .58, depthWrite: false })); g.add(motes);
+    scenes.push({ group: g, water, tree, sun: sunDisc, halo, sunGlow, shafts, reflectionBands, motes, aperture, carvedStone, camera: [0, 2.1, 4.8], look: [0, 2, -10], fog: 0xb5a0a0, density: .0055, background: 0x9c8e9b, light: 0xffd7a0, walkable: true });
   }
 
   // 02 — First Break: a sequence of thresholds and formed identity.
@@ -169,12 +254,19 @@ export function initializeWorld(canvas, onPause = () => {}) {
   let cameraTarget = new THREE.Vector3(), cameraFrom = new THREE.Vector3(), lookFrom = new THREE.Vector3(), lookTarget = new THREE.Vector3();
   let transitionStart = 0, transitionDuration = 3.2, elapsed = 0;
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  const keys = new Set();
+  const walker = { x: 0, y: 2.05, z: 10, yaw: 0, pitch: -.02, speed: 7.2, active: false };
+  let dragging = false, lastPointerX = 0, lastPointerY = 0;
+  const originDiscoveries = { aperture: false, spiral: false };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sceneBasePositions = new Map();
   scenes.forEach((s, i) => { s.group.visible = i === 0; if (s.water) sceneBasePositions.set(s.water, Float32Array.from(s.water.base)); });
 
   function setScene(index) {
     activeIndex = Math.max(0, Math.min(scenes.length - 1, index));
     const target = scenes[activeIndex];
+    keys.clear();
+    if (activeIndex === 1) { walker.x = 0; walker.y = 2.05; walker.z = 4.8; walker.yaw = 0; walker.pitch = -.02; camera.position.set(walker.x, walker.y, walker.z); }
     scenes.forEach((s, i) => { s.group.visible = i === activeIndex; });
     cameraFrom.copy(camera.position); cameraTarget.set(...target.camera);
     lookFrom.copy(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(30).add(camera.position));
@@ -186,9 +278,28 @@ export function initializeWorld(canvas, onPause = () => {}) {
   function setPaused(value) { paused = value; if (!paused) clock.getDelta(); }
   function resize() { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6)); renderer.setSize(window.innerWidth, window.innerHeight); }
   window.addEventListener("resize", resize);
-  canvas.addEventListener("pointermove", e => { pointer.tx = (e.clientX / window.innerWidth - .5) * 2; pointer.ty = (e.clientY / window.innerHeight - .5) * 2; });
-  canvas.addEventListener("pointerleave", () => { pointer.tx = 0; pointer.ty = 0; });
+  canvas.addEventListener("click", () => { if (activeIndex === 1 && !paused && document.pointerLockElement !== canvas && window.matchMedia("(pointer:fine)").matches) canvas.requestPointerLock?.(); });
+  canvas.addEventListener("pointerdown", e => { if (activeIndex !== 1 || e.pointerType === "mouse") return; dragging = true; lastPointerX = e.clientX; lastPointerY = e.clientY; canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener("pointerup", () => { dragging = false; });
+  canvas.addEventListener("pointermove", e => {
+    if (activeIndex !== 1) { pointer.tx = (e.clientX / window.innerWidth - .5) * 2; pointer.ty = (e.clientY / window.innerHeight - .5) * 2; return; }
+    if (document.pointerLockElement === canvas) { walker.yaw -= e.movementX * .0022; walker.pitch = clamp(walker.pitch - e.movementY * .0018, -.72, .48); }
+    else if (dragging) { walker.yaw -= (e.clientX-lastPointerX)*.004; walker.pitch = clamp(walker.pitch-(e.clientY-lastPointerY)*.003, -.72, .48); lastPointerX=e.clientX; lastPointerY=e.clientY; }
+  });
   canvas.addEventListener("dblclick", onPause);
+  window.addEventListener("keydown", e => { if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) { keys.add(e.code); if (activeIndex === 1) e.preventDefault(); } });
+  window.addEventListener("keyup", e => keys.delete(e.code));
+  document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement !== canvas) keys.clear(); });
+  document.querySelectorAll("[data-walk]").forEach(button => {
+    const code = button.dataset.walk;
+    button.addEventListener("pointerdown", e => { e.preventDefault(); keys.add(code); });
+    ["pointerup","pointerleave","pointercancel"].forEach(name => button.addEventListener(name, () => keys.delete(code)));
+  });
+
+  function carvedSpiralPulse(group, time, proximity) {
+    const symbol = group.children[1];
+    if (symbol?.material) symbol.material.emissiveIntensity = .08 + proximity * (.35 + Math.sin(time * 1.8) * .12);
+  }
 
   function animate() {
     frameId = requestAnimationFrame(animate);
@@ -196,19 +307,39 @@ export function initializeWorld(canvas, onPause = () => {}) {
     const current = scenes[activeIndex];
     if (!paused) {
       const t = Math.min(1, (elapsed - transitionStart) / transitionDuration); const ease = t * t * (3 - 2 * t);
-      camera.position.lerpVectors(cameraFrom, cameraTarget, ease);
-      const look = new THREE.Vector3().lerpVectors(lookFrom, lookTarget, ease);
-      pointer.x += (pointer.tx - pointer.x) * .025; pointer.y += (pointer.ty - pointer.y) * .025;
-      camera.position.x += pointer.x * .42; camera.position.y -= pointer.y * .22;
-      look.x += pointer.x * 1.8; look.y -= pointer.y * .8;
-      camera.lookAt(look);
+      if (activeIndex === 1 && current.walkable && t >= 1) {
+        const forward = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
+        const sideways = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+        const length = Math.hypot(forward, sideways) || 1;
+        const step = walker.speed * dt;
+        walker.x += (Math.sin(walker.yaw) * forward + Math.cos(walker.yaw) * sideways) / length * step;
+        walker.z += (-Math.cos(walker.yaw) * forward + Math.sin(walker.yaw) * sideways) / length * step;
+        // Keep exploration within the island and its immediate shoreline.
+        walker.x = clamp(walker.x, -12.5, 12.5); walker.z = clamp(walker.z, -31, 5.5);
+        const ellipse = (walker.x*walker.x)/(13.2*13.2) + ((walker.z+13)/21.5)**2;
+        if (ellipse > 1.04) { walker.x *= .985; walker.z += walker.z > -13 ? -.12 : .12; }
+        camera.position.set(walker.x, walker.y, walker.z);
+        camera.rotation.order = "YXZ"; camera.rotation.set(walker.pitch, walker.yaw, 0);
+        if (current.aperture) { const d = Math.hypot(walker.x-current.aperture.position.x, walker.z-current.aperture.position.z); const glow = clamp(1-d/9,0,1); current.aperture.children[0].material.emissive?.setHex(0x8d7652); current.aperture.children[0].material.emissiveIntensity = glow*.45; if (d<3.1) originDiscoveries.aperture = true; }
+        if (current.carvedStone) { const d = Math.hypot(walker.x-current.carvedStone.position.x, walker.z-current.carvedStone.position.z); carvedSpiralPulse(current.carvedStone, elapsed, clamp(1-d/8,0,1)); if (d<3.0) originDiscoveries.spiral = true; }
+      } else {
+        camera.position.lerpVectors(cameraFrom, cameraTarget, ease);
+        const look = new THREE.Vector3().lerpVectors(lookFrom, lookTarget, ease);
+        pointer.x += (pointer.tx - pointer.x) * .025; pointer.y += (pointer.ty - pointer.y) * .025;
+        camera.position.x += pointer.x * .42; camera.position.y -= pointer.y * .22;
+        look.x += pointer.x * 1.8; look.y -= pointer.y * .8;
+        camera.lookAt(look);
+      }
       if (current.water) {
         const p = current.water.geo.attributes.position, base = current.water.base;
         for (let i = 0; i < p.count; i++) { const x = base[i * 3], z = base[i * 3 + 2]; p.array[i * 3 + 1] = base[i * 3 + 1] + Math.sin(x * .085 + elapsed * .42) * .075 + Math.cos(z * .11 + elapsed * .34) * .055 + Math.sin((x + z) * .045 + elapsed * .22) * .035; }
         p.needsUpdate = true; current.water.geo.computeVertexNormals();
       }
-      if (current.tree) { current.tree.rotation.z = Math.sin(elapsed * .28) * .012; }
+      if (current.tree) { current.tree.rotation.z = Math.sin(elapsed * .28) * .018; current.tree.rotation.x = Math.sin(elapsed * .21) * .009; }
       if (current.halo) current.halo.rotation.z += dt * .035;
+      if (current.shafts) current.shafts.forEach((beam, i) => { beam.material.opacity = .025 + (Math.sin(elapsed * .16 + i) + 1) * .009; beam.rotation.z = -.18 + Math.sin(elapsed * .11 + i) * .025; });
+      if (current.reflectionBands) current.reflectionBands.forEach((band, i) => { band.material.opacity = .055 + (Math.sin(elapsed*.9+i*.8)+1)*.025; band.position.x = 14 + Math.sin(elapsed*.24+i)*.22; });
+      if (current.motes) { current.motes.rotation.y = Math.sin(elapsed * .06) * .08; const arr = current.motes.geometry.attributes.position; for (let i=0;i<arr.count;i++) arr.array[i*3+1] += Math.sin(elapsed*.45+i*.7)*.0009; arr.needsUpdate = true; }
       if (current.ribbons) current.ribbons.forEach((r, i) => { r.rotation.z = Math.sin(elapsed * .18 + i) * .018; r.position.y = Math.sin(elapsed * .25 + i * .8) * .16; });
       if (current.object && activeIndex === 2) current.object.position.y = 9 + Math.sin(elapsed * .45) * .3;
       if (current.points) current.points.rotation.y += dt * .003;

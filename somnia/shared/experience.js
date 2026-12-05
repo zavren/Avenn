@@ -33,6 +33,10 @@ function renderNavigation() {
   $("previousScene").disabled = active === 0;
   $("nextScene").textContent = active === sequence.length - 1 ? "RETURN TO LIFE ↗" : "CONTINUE →";
   $("progressBar").style.width = `${(active / (sequence.length - 1)) * 100}%`;
+  const isOrigin = active === 1;
+  $("movementProgress").textContent = isOrigin ? "MOVEMENT DEVELOPMENT · 8%" : "VISUAL WORLD · IN PROGRESS";
+  $("walkHint").classList.toggle("hidden", !isOrigin);
+  $("walkPad").classList.toggle("hidden", !isOrigin);
 }
 async function saveProgress() {
   saveLocal();
