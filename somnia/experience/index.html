@@ -1,4 +1,25 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b13"><title>Living Current: Ephemera | SOMNIA</title><link rel="stylesheet" href="../shared/styles.css"><link rel="stylesheet" href="../shared/experience.css"></head><body class="experience-body">
-<div id="entry" class="entry-screen"><a class="mini-brand" href="../">SOMNIA <span>BY MTAANIWEB</span></a><div class="entry-content"><p class="eyebrow">A SOMNIA EXPERIENCE</p><h1>LIVING CURRENT:<br><em>EPHEMERA</em></h1><p>An immersive exploration of awareness, identity and the human experience.</p><form id="accessForm"><label for="accessCode">Your access code</label><div class="code-row"><input id="accessCode" autocomplete="one-time-code" placeholder="Enter access code" required><button class="button primary" type="submit">Continue ↗</button></div><small id="accessMessage" role="status"></small></form><p class="entry-note">Your journey is self-paced. You can pause and return using the same access.</p></div><div class="entry-ambient"></div></div>
-<div id="world" class="world hidden"><canvas id="worldCanvas"></canvas><div class="world-vignette"></div><header class="world-head"><a class="mini-brand" href="../">SOMNIA <span>BY MTAANIWEB</span></a><div class="world-tools"><button id="soundToggle" aria-label="Toggle sound">SOUND OFF</button><button id="pauseBtn">PAUSE</button></div></header><div class="scene-meta"><span id="movementCount">PROLOGUE / 00</span><span id="sceneName">BEFORE THE NAME</span></div><main class="scene-copy" id="sceneCopy"><p class="eyebrow">A MOMENT BEFORE FORM</p><h1>Before the name.</h1><p>Before we understand who we are, we are already experiencing existence. Before the names, the roles and the stories we learn to tell about ourselves, there is the simple fact of being.</p><button class="button primary" id="beginJourney">Enter the experience <span>↗</span></button></main><div class="scene-nav"><button id="previousScene" disabled>← PREVIOUS</button><div class="progress-track"><span id="progressBar"></span></div><button id="nextScene">CONTINUE →</button></div><div class="scene-hint" id="sceneHint">MOVE TO EXPLORE · SELECT THE LIGHT TO PAUSE</div><div class="pause-panel hidden" id="pausePanel"><p class="eyebrow">TAKE YOUR TIME</p><h2>The current remains.</h2><p>Your place in the experience is saved on this device and to your access when connected.</p><button class="button primary" id="resumeBtn">Return to the experience</button><button class="text-link" id="exitBtn">Leave for now</button></div></div>
-<script type="module" src="../shared/experience.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1018">
+<title>Living Current: Ephemera | SOMNIA</title>
+<link rel="stylesheet" href="../shared/styles.css"><link rel="stylesheet" href="../shared/experience.css">
+</head>
+<body class="ephemera-body">
+<section id="entry" class="ephemera-entry">
+  <a class="ephemera-brand" href="../">SOMNIA <span>BY MTAANIWEB</span></a>
+  <div class="entry-frame"><p class="eyebrow">A SOMNIA EXPERIENCE</p><h1>LIVING CURRENT:<br><em>EPHEMERA</em></h1><p class="entry-subtitle">An immersive exploration of awareness, identity and the human experience.</p>
+  <form id="accessForm"><label for="accessCode">Your access code</label><div class="access-row"><input id="accessCode" autocomplete="one-time-code" placeholder="Enter access code" required><button class="ep-button" type="submit">Enter <span>↗</span></button></div><small id="accessMessage" role="status"></small></form>
+  <p class="entry-footnote">A personal journey. Move at your own pace. Return whenever you wish.</p></div>
+  <div class="entry-glow"></div>
+</section>
+<section id="world" class="ephemera-world hidden">
+  <canvas id="worldCanvas" aria-label="Interactive three-dimensional environment"></canvas><div class="world-grain"></div><div class="world-shade"></div>
+  <header class="world-header"><a class="ephemera-brand" href="../">SOMNIA <span>BY MTAANIWEB</span></a><button id="pauseBtn" class="quiet-control">PAUSE</button></header>
+  <div class="world-caption"><span id="movementCount">PROLOGUE</span><span class="caption-rule"></span><span id="sceneName">BEFORE THE NAME</span></div>
+  <div class="world-controls"><button id="previousScene" class="quiet-control">← PREVIOUS</button><div class="world-progress"><span id="progressBar"></span></div><button id="nextScene" class="quiet-control">CONTINUE →</button></div>
+  <div id="pausePanel" class="pause-overlay hidden"><div class="pause-card"><p class="eyebrow">TAKE YOUR TIME</p><h2>The current remains.</h2><p>Your place in the experience is saved. You can return when you are ready.</p><button id="resumeBtn" class="ep-button">Resume experience</button><button id="exitBtn" class="quiet-control">Leave for now</button></div></div>
+  <div id="loadingNote" class="loading-note">Preparing the world…</div>
+</section>
+<script type="module" src="../shared/experience.js"></script>
+</body></html>
