@@ -1,6 +1,10 @@
-import { auth, functions } from "./firebase.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
-import { onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { auth, db } from "./firebase.js";
+import {
+  onAuthStateChanged, signInAnonymously
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  collection, doc, runTransaction, serverTimestamp, Timestamp, updateDoc
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { initializeWorld } from "./world.js";
 import { SomniaAudio } from "./audio.js";
 
@@ -13,41 +17,127 @@ const scenes = [
  {name:"TRUE SELF",count:"MOVEMENT 05 / 05",eyebrow:"AWARENESS IN ORDINARY LIFE",title:"True Self",body:"Awareness remains the ground. Identity becomes a way of moving through the world, not a cage. Meaning is made in the ordinary movement of living.",hint:"OPEN LANDSCAPE · A QUIET PATH"},
  {name:"RETURN TO LIFE",count:"CLOSING",eyebrow:"THE JOURNEY CONTINUES",title:"Nothing needs to be concluded.",body:"The experience ends here. Life does not. Its relationships, responsibilities, ambitions and uncertainties remain. You can return to them without needing to name what this moment meant.",hint:"THE SAME HORIZON · CHANGED LIGHT"}
 ];
-let active=0, token=null, world=null, audioEnabled=false, sessionUid=null;
+let active = 0, world = null, sessionRef = null, audioEnabled = false;
 const audio = new SomniaAudio();
-const resumeSession = httpsCallable(functions,"resumeSession");
-const redeem = httpsCallable(functions,"redeemAccess");
-const saveProgress = httpsCallable(functions,"saveProgress");
-const saveLocal = () => { try { localStorage.setItem("somnia_ephemera_position",String(active)); } catch {} };
-async function renderScene(){
- const s=scenes[active]; $("movementCount").textContent=s.count; $("sceneName").textContent=s.name;
- $("sceneCopy").innerHTML=`<p class="eyebrow">${s.eyebrow}</p><h1>${s.title}</h1><p>${s.body}</p>${active===0?'<button class="button primary" id="beginJourney">Begin the journey <span>↗</span></button>':active===5?'<button class="button primary" id="finishJourney">Return to life</button>':'<button class="button primary" id="sceneAdvance">Continue <span>↗</span></button>'}`;
- $("sceneHint").textContent=s.hint;$("previousScene").disabled=active===0;$("nextScene").textContent=active===5?"RETURN TO LIFE →":"CONTINUE →";$("nextScene").disabled=active===5;$("progressBar").style.width=`${(active/5)*100}%`;
- $("beginJourney")?.addEventListener("click",()=>go(1));$("sceneAdvance")?.addEventListener("click",()=>go(active+1));$("finishJourney")?.addEventListener("click",()=>{$("pausePanel").classList.remove("hidden");$("pausePanel").querySelector("h2").textContent="Return to life.";});
- world?.setScene(active);await audio.setScene(active);
+
+async function hashCode(value) {
+  const clean = value.toUpperCase().replaceAll("-", "").replace(/\s/g, "");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clean));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
-async function go(n){active=Math.max(0,Math.min(5,n));renderScene();saveLocal();if(token){try{await saveProgress({token,position:active})}catch(e){console.warn("Progress sync unavailable",e)}}}
-$("accessForm").addEventListener("submit",async e=>{
- e.preventDefault();const code=$("accessCode").value.trim();$("accessMessage").textContent="Checking your access…";
- try{
-  if(!auth.currentUser) await signInAnonymously(auth);
-  const result=await redeem({code});token=result.data.sessionToken;sessionUid=auth.currentUser.uid;sessionStorage.setItem("somnia_ephemera_session",token);
-  active=Number(result.data.position||localStorage.getItem("somnia_ephemera_position")||0);active=Math.min(5,Math.max(0,active));
-  $("entry").classList.add("hidden");$("world").classList.remove("hidden");world=initializeWorld($("worldCanvas"),()=>{$("pausePanel").classList.remove("hidden")});renderScene();
- }catch(err){$("accessMessage").textContent=err.message?.includes("not-found")?"That code could not be found. Check it and try again.":err.message?.includes("permission")?"Access could not be verified. Please contact Somnia support.":(err.message||"We could not validate this code. Please try again.");}
+function saveLocal() {
+  try { localStorage.setItem("somnia_ephemera_position", String(active)); } catch {}
+}
+async function renderScene() {
+  const scene = scenes[active];
+  $("movementCount").textContent = scene.count;
+  $("sceneName").textContent = scene.name;
+  $("sceneCopy").innerHTML = `<p class="eyebrow">${scene.eyebrow}</p><h1>${scene.title}</h1><p>${scene.body}</p>${
+    active === 0 ? '<button class="button primary" id="beginJourney">Begin the journey <span>↗</span></button>' :
+    active === 5 ? '<button class="button primary" id="finishJourney">Return to life</button>' :
+    '<button class="button primary" id="sceneAdvance">Continue <span>↗</span></button>'}`;
+  $("sceneHint").textContent = scene.hint;
+  $("previousScene").disabled = active === 0;
+  $("nextScene").textContent = active === 5 ? "RETURN TO LIFE →" : "CONTINUE →";
+  $("nextScene").disabled = active === 5;
+  $("progressBar").style.width = `${(active / 5) * 100}%`;
+  $("beginJourney")?.addEventListener("click", () => go(1));
+  $("sceneAdvance")?.addEventListener("click", () => go(active + 1));
+  $("finishJourney")?.addEventListener("click", () => {
+    $("pausePanel").classList.remove("hidden");
+    $("pausePanel").querySelector("h2").textContent = "Return to life.";
+  });
+  world?.setScene(active);
+  await audio.setScene(active);
+}
+async function go(next) {
+  active = Math.max(0, Math.min(5, next));
+  await renderScene();
+  saveLocal();
+  if (sessionRef) {
+    try { await updateDoc(sessionRef, { position: active, updatedAt: serverTimestamp() }); }
+    catch (error) { console.warn("Progress sync unavailable", error); }
+  }
+}
+
+$("accessForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const code = $("accessCode").value.trim();
+  $("accessMessage").textContent = "Checking your access…";
+  try {
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const passId = await hashCode(code);
+    const passRef = doc(db, "accessPasses", passId);
+    const newSessionRef = doc(db, "experienceSessions", auth.currentUser.uid);
+    const position = await runTransaction(db, async transaction => {
+      const passSnap = await transaction.get(passRef);
+      if (!passSnap.exists()) throw new Error("CODE_NOT_FOUND");
+      const pass = passSnap.data();
+      if (pass.revoked) throw new Error("CODE_REVOKED");
+      if (pass.expiresAt && pass.expiresAt.toDate() < new Date()) throw new Error("CODE_EXPIRED");
+      if ((pass.entriesUsed || 0) >= (pass.entryLimit || 1)) throw new Error("ENTRY_LIMIT_REACHED");
+      const sessionSnap = await transaction.get(newSessionRef);
+      const savedPosition = sessionSnap.exists() ? Number(sessionSnap.data().position || 0) : 0;
+      transaction.update(passRef, {
+        entriesUsed: (pass.entriesUsed || 0) + 1,
+        lastRedeemedBy: auth.currentUser.uid,
+        lastRedeemedAt: serverTimestamp()
+      });
+      transaction.set(newSessionRef, {
+        passId, position: Math.min(5, Math.max(0, savedPosition)),
+        updatedAt: serverTimestamp()
+      });
+      return savedPosition;
+    });
+    sessionRef = newSessionRef;
+    active = Math.min(5, Math.max(0, Number(position || 0)));
+    sessionStorage.setItem("somnia_ephemera_session", "active");
+    $("entry").classList.add("hidden");
+    $("world").classList.remove("hidden");
+    world = initializeWorld($("worldCanvas"), () => $("pausePanel").classList.remove("hidden"));
+    await renderScene();
+  } catch (error) {
+    const messages = {
+      CODE_NOT_FOUND: "That code could not be found. Check it and try again.",
+      CODE_REVOKED: "This access code has been revoked. Please contact Somnia support.",
+      CODE_EXPIRED: "This access code has expired. Please contact Somnia support.",
+      ENTRY_LIMIT_REACHED: "This access code has used all its permitted entries."
+    };
+    $("accessMessage").textContent = messages[error.message] || error.message || "We could not validate this code. Please try again.";
+  }
 });
-$("previousScene").addEventListener("click",()=>go(active-1));$("nextScene").addEventListener("click",()=>go(active+1));
-$("pauseBtn").addEventListener("click",()=>$("pausePanel").classList.remove("hidden"));$("resumeBtn").addEventListener("click",()=>$("pausePanel").classList.add("hidden"));$("exitBtn").addEventListener("click",()=>{saveLocal();$("pausePanel").classList.add("hidden");$("world").classList.add("hidden");$("entry").classList.remove("hidden");});
-$("soundToggle").addEventListener("click",async()=>{audioEnabled=!audioEnabled;if(audioEnabled){const ok=await audio.enable();if(!ok)audioEnabled=false;}else audio.disable();$("soundToggle").textContent=audioEnabled?"SOUND ON":"SOUND OFF";});
-onAuthStateChanged(auth,async user=>{
- if(!user) return;
- const saved=sessionStorage.getItem("somnia_ephemera_session");
- if(!saved || token) return;
- try {
-  const r=await resumeSession({token:saved});
-  token=saved;active=Math.min(5,Math.max(0,Number(r.data.position||0)));
-  $("entry").classList.add("hidden");$("world").classList.remove("hidden");
-  world=initializeWorld($("worldCanvas"),()=>{$("pausePanel").classList.remove("hidden")});
-  renderScene();
- } catch { sessionStorage.removeItem("somnia_ephemera_session"); }
+
+$("previousScene").addEventListener("click", () => go(active - 1));
+$("nextScene").addEventListener("click", () => go(active + 1));
+$("pauseBtn").addEventListener("click", () => $("pausePanel").classList.remove("hidden"));
+$("resumeBtn").addEventListener("click", () => $("pausePanel").classList.add("hidden"));
+$("exitBtn").addEventListener("click", () => {
+  saveLocal();
+  $("pausePanel").classList.add("hidden");
+  $("world").classList.add("hidden");
+  $("entry").classList.remove("hidden");
+});
+$("soundToggle").addEventListener("click", async () => {
+  audioEnabled = !audioEnabled;
+  if (audioEnabled) { const ok = await audio.enable(); if (!ok) audioEnabled = false; }
+  else audio.disable();
+  $("soundToggle").textContent = audioEnabled ? "SOUND ON" : "SOUND OFF";
+});
+onAuthStateChanged(auth, async user => {
+  if (!user || user.isAnonymous === false) return;
+  // Restore the visitor's saved position in this browser without consuming another entry.
+  const existing = sessionStorage.getItem("somnia_ephemera_session");
+  if (existing !== "active") return;
+  const { getDoc } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js");
+  const ref = doc(db, "experienceSessions", user.uid);
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) { sessionStorage.removeItem("somnia_ephemera_session"); return; }
+    sessionRef = ref;
+    active = Math.min(5, Math.max(0, Number(snap.data().position || 0)));
+    $("entry").classList.add("hidden");
+    $("world").classList.remove("hidden");
+    world = initializeWorld($("worldCanvas"), () => $("pausePanel").classList.remove("hidden"));
+    await renderScene();
+  } catch (error) { console.warn("Could not restore session", error); }
 });
