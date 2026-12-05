@@ -16,7 +16,9 @@
 <section id="world" class="ephemera-world hidden">
   <canvas id="worldCanvas" aria-label="Interactive three-dimensional environment"></canvas><div class="world-grain"></div><div class="world-shade"></div>
   <header class="world-header"><a class="ephemera-brand" href="../">SOMNIA <span>BY MTAANIWEB</span></a><button id="pauseBtn" class="quiet-control">PAUSE</button></header>
-  <div class="world-caption"><span id="movementCount">PROLOGUE</span><span class="caption-rule"></span><span id="sceneName">BEFORE THE NAME</span></div>
+  <div class="world-caption"><span id="movementCount">PROLOGUE</span><span class="caption-rule"></span><span id="sceneName">BEFORE THE NAME</span><span id="movementProgress" class="movement-progress">WORLD DEVELOPMENT · 5%</span></div>
+  <div id="walkHint" class="walk-hint hidden">CLICK TO LOOK AROUND · WASD / ARROWS TO MOVE · ESC TO RELEASE</div>
+  <div id="walkPad" class="walk-pad hidden" aria-label="Movement controls"><button data-walk="KeyW" aria-label="Move forward">↑</button><div><button data-walk="KeyA" aria-label="Move left">←</button><button data-walk="KeyS" aria-label="Move backward">↓</button><button data-walk="KeyD" aria-label="Move right">→</button></div></div>
   <div class="world-controls"><button id="previousScene" class="quiet-control">← PREVIOUS</button><div class="world-progress"><span id="progressBar"></span></div><button id="nextScene" class="quiet-control">CONTINUE →</button></div>
   <div id="pausePanel" class="pause-overlay hidden"><div class="pause-card"><p class="eyebrow">TAKE YOUR TIME</p><h2>The current remains.</h2><p>Your place in the experience is saved. You can return when you are ready.</p><button id="resumeBtn" class="ep-button">Resume experience</button><button id="exitBtn" class="quiet-control">Leave for now</button></div></div>
   <div id="loadingNote" class="loading-note">Preparing the world…</div>
