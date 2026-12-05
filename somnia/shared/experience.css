@@ -9,3 +9,7 @@
 @media(pointer:fine){.walk-pad{display:none!important}}
 @media(max-width:600px){.movement-progress{display:none}.walk-hint{left:22px;bottom:140px;transform:none;font-size:7px;white-space:normal;max-width:190px;line-height:1.6}.walk-pad{right:16px;bottom:116px}.walk-pad button{width:39px;height:36px}.world-caption{max-width:calc(100% - 44px);flex-wrap:wrap}}
 .ephemera-world canvas{touch-action:none}
+
+/* Origin visual pass: retain restrained Somnia chrome while letting the world dominate. */
+#worldCanvas{filter:saturate(1.04) contrast(1.025)}
+.world-shade{background:linear-gradient(180deg,rgba(5,8,14,.28),transparent 19%,transparent 72%,rgba(5,8,14,.35))}

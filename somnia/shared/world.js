@@ -98,100 +98,81 @@ export function initializeWorld(canvas, onPause = () => {}) {
     scenes.push({ group: g, water, points, camera: [0, 4.5, 19], look: [0, 2, -32], fog: 0x9b8e91, density: .008, background: 0x8f8794, light: 0xffd8a2, sun: sunDisc, halo });
   }
 
-  // 01 — Origin: an inhabitable island, open water and first light.
+  // 01 — ORIGIN: photographic world plate, real 3D foreground and a staged visual narrative.
   {
     const g = new THREE.Group(); worldRoot.add(g);
-    const water = addWater(g, 250, 230, 0x486a7b);
-    // A broad, irregular island with a layered shoreline rather than a single floating rock.
-    const islandMat = mat(0x514b46, 1);
-    const island = addMesh(g, new THREE.IcosahedronGeometry(1, 5), islandMat, 0, -.05, -13, 14.5, 1.45, 21.5);
-    island.rotation.y = .18;
-    const shelf = addMesh(g, new THREE.IcosahedronGeometry(1, 4), mat(0x696057, 1), -1.2, .18, -14.5, 11.6, .72, 15.5);
-    shelf.rotation.y = -.12;
-    const upperEarth = addMesh(g, new THREE.IcosahedronGeometry(1, 4), mat(0x6c695b, 1), -1.2, .58, -15, 8.8, .52, 11.2);
-    upperEarth.rotation.y = .2;
-    // Broken shoreline stones and exposed rock shelves.
-    for (let i = 0; i < 72; i++) {
-      const a = i * 2.399, r = 9.2 + (i % 7) * .82;
-      const x = Math.cos(a) * r, z = -13 + Math.sin(a) * r * 1.12;
-      const rock = addMesh(g, new THREE.DodecahedronGeometry(.55 + (i % 4) * .22, 1), i % 3 ? mats.rockLight : mats.stone, x, -.08 + (i % 3) * .08, z, 1.1 + (i % 3) * .3, .65 + (i % 4) * .16, 1.0 + (i % 2) * .3);
-      rock.rotation.set(i * .21, i * .73, i * .13);
+    // The photographic environment is a distant world, not a flat page background.
+    // Real foreground geometry, water, camera parallax and discoveries remain fully interactive.
+    const loader = new THREE.TextureLoader();
+    const worldTexture = loader.load('../reference/origin-cinematic-world.png');
+    worldTexture.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(190, 95), new THREE.MeshBasicMaterial({ map: worldTexture, fog: false }));
+    plate.position.set(0, 0, -105); g.add(plate);
+
+    // Foreground water gives the visitor real depth and a moving surface beneath the distant vista.
+    const waterGeo = new THREE.PlaneGeometry(220, 150, 180, 120); waterGeo.rotateX(-Math.PI/2);
+    const waterMat = new THREE.MeshPhysicalMaterial({ color:0x9bb2b4, roughness:.16, metalness:.12, clearcoat:1, clearcoatRoughness:.08, transparent:true, opacity:.56, side:THREE.DoubleSide });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat); waterMesh.position.set(0,-.38,-39); g.add(waterMesh);
+    const waterBase = Float32Array.from(waterGeo.attributes.position.array);
+    const water = { mesh:waterMesh, geo:waterGeo, base:waterBase, material:waterMat };
+
+    // Irregular near shore, wet stone shelves and mossy ground create a tangible foreground.
+    const shoreMat = new THREE.MeshStandardMaterial({color:0x55564d,roughness:.96});
+    const mossMat = new THREE.MeshStandardMaterial({color:0x52604b,roughness:1});
+    const wetRock = new THREE.MeshPhysicalMaterial({color:0x454a49,roughness:.22,metalness:.08,clearcoat:.85});
+    const shore = new THREE.Mesh(new THREE.PlaneGeometry(58,34,90,55), new THREE.MeshStandardMaterial({color:0x5d5a4f,roughness:1}));
+    shore.rotation.x=-Math.PI/2; shore.position.set(0,-.12,16); g.add(shore);
+    const pos=shore.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getY(i);pos.setZ(i,Math.sin(x*.21+z*.13)*.24+Math.cos(z*.31)*.16);}
+    shore.geometry.computeVertexNormals();
+    for(let i=0;i<96;i++){
+      const side=i%2?1:-1, z=24-(i%24)*2.25, x=side*(8.5+(i%5)*1.8);
+      const rock=addMesh(g,new THREE.DodecahedronGeometry(.65+(i%5)*.22,2),i%3?wetRock:shoreMat,x,-.05+(i%4)*.04,z,1.1+(i%3)*.42,.55+(i%4)*.18,.9+(i%2)*.5);
+      rock.rotation.set(i*.19,i*.61,i*.13);
     }
-    // A natural, uneven path of flatter stones leading from the arrival shore toward the tree.
-    for (let i = 0; i < 13; i++) {
-      const z = 5 - i * 1.72, x = Math.sin(i * .55) * 1.35;
-      const step = addMesh(g, new THREE.DodecahedronGeometry(.9, 1), mat(i % 2 ? 0x81796b : 0x6d6a61, 1), x, .12, z, 1.15, .22, .92);
-      step.rotation.y = i * .47;
+    // Sparse grasses and reeds move in the wind; they frame rather than clutter the view.
+    const grassMat=new THREE.MeshStandardMaterial({color:0x66745a,roughness:1,side:THREE.DoubleSide});
+    const grass=[];
+    for(let i=0;i<180;i++){
+      const a=i*2.399, r=7+(i%13)*.78, x=Math.cos(a)*r, z=9+Math.sin(a)*r*.62;
+      if(Math.abs(x)>25) continue;
+      const blade=addMesh(g,new THREE.ConeGeometry(.055+(i%3)*.018,.65+(i%5)*.15,5),grassMat,x,.28,z,.8,1,.8);
+      blade.rotation.z=(Math.sin(i)*.24); blade.rotation.x=Math.cos(i)*.12; grass.push(blade);
     }
-    // Tree and its visible root structure.
-    const tree = new THREE.Group(); tree.position.set(-1.5, 0, -15.5); g.add(tree);
-    const trunkMat = mat(0x44362f, 1), foliageMat = mat(0x4c5144, 1), foliageLight = mat(0x66634f, 1);
-    const trunk = addMesh(tree, new THREE.CylinderGeometry(.22, .48, 8.2, 12), trunkMat, 0, 4.1, 0);
-    trunk.rotation.z = -.035;
-    for (let i = 0; i < 9; i++) {
-      const angle = i * 2.399, height = 3.6 + (i % 4) * 1.05;
-      const branch = addMesh(tree, new THREE.CylinderGeometry(.045, .16, 3.1 + (i % 3) * .35, 8), trunkMat, Math.cos(angle)*1.0, height, Math.sin(angle)*.45);
-      branch.rotation.z = -Math.cos(angle)*.65; branch.rotation.x = Math.sin(angle)*.28;
+    // Close foreground branches and a few rooted stones create parallax against the distant tree.
+    for(let i=0;i<24;i++){
+      const x=(i%2?1:-1)*(18+(i%6)*2.1), z=5-(i%8)*3.2;
+      const b=addMesh(g,new THREE.DodecahedronGeometry(.45+(i%3)*.2,2),i%2?mossMat:wetRock,x,.25,z,1.3,.65,1.1); b.rotation.y=i*.8;
     }
-    for (let i = 0; i < 34; i++) {
-      const angle = i * 2.399, ring = Math.sqrt(i / 34), x = Math.cos(angle) * (3.1 * ring), z = Math.sin(angle) * (2.25 * ring);
-      const y = 7.0 + Math.sin(angle * 1.7) * .85 + (1-ring)*.7;
-      const crown = addMesh(tree, new THREE.IcosahedronGeometry(.9 + (i%4)*.18, 2), i%5===0 ? foliageLight : foliageMat, x, y, z, 1.15, .82, 1.0);
-      crown.rotation.set(i*.13, angle, i*.07);
+
+    // A quiet stone aperture and a low carved marker: visual discoveries, never collectibles.
+    const aperture=new THREE.Group(); aperture.position.set(9,.1,-4); aperture.rotation.y=-.22; g.add(aperture);
+    const apertureMat=new THREE.MeshStandardMaterial({color:0x77776d,roughness:.82});
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.28,.16,16,96),apertureMat); ring.position.y=1.35; aperture.add(ring);
+    const legL=addMesh(aperture,new THREE.BoxGeometry(.32,2.7,.48),apertureMat,-1.28,1.28,0);
+    const legR=addMesh(aperture,new THREE.BoxGeometry(.32,2.7,.48),apertureMat,1.28,1.28,0);
+    const marker=new THREE.Group(); marker.position.set(-8,.08,-9); g.add(marker);
+    const markerStone=addMesh(marker,new THREE.DodecahedronGeometry(.8,2),wetRock,0,.48,0,1.3,.48,1.05);
+    const glyph=new THREE.Mesh(new THREE.TorusKnotGeometry(.38,.028,120,8,2,5),new THREE.MeshStandardMaterial({color:0xbda77e,metalness:.35,roughness:.48,emissive:0x5c4930,emissiveIntensity:.08})); glyph.position.y=1.05; marker.add(glyph);
+
+    // Distant thresholds are almost invisible at first. They emerge only as the light changes.
+    const thresholdGroup=new THREE.Group(); thresholdGroup.position.set(0,0,-70); g.add(thresholdGroup);
+    const thresholdMat=new THREE.MeshStandardMaterial({color:0x777a78,roughness:.8,transparent:true,opacity:0,emissive:0x7b6a54,emissiveIntensity:.0});
+    for(let i=0;i<3;i++){
+      const x=(i-1)*5.5, arch=new THREE.Group(); arch.position.set(x,0,-i*1.5); thresholdGroup.add(arch);
+      const left=addMesh(arch,new THREE.BoxGeometry(.48,7,.65),thresholdMat,-2.05,3.5,0);
+      const right=addMesh(arch,new THREE.BoxGeometry(.48,7,.65),thresholdMat,2.05,3.5,0);
+      const top=addMesh(arch,new THREE.BoxGeometry(4.6,.48,.65),thresholdMat,0,7,0);
     }
-    for (let i = 0; i < 7; i++) {
-      const a = i * Math.PI * 2 / 7;
-      const root = addMesh(g, new THREE.CylinderGeometry(.12, .32, 3.7, 7), mats.trunk, -1.5 + Math.cos(a) * 1.25, .28, -15.5 + Math.sin(a) * 1.25, 1, 1, 1);
-      root.rotation.z = Math.cos(a) * .5; root.rotation.x = Math.sin(a) * .45;
-    }
-    // Small shoreline grasses and reeds, grouped in restrained clusters.
-    const grassMat = mat(0x68745f, 1), reedMat = mat(0x9a8c69, 1);
-    for (let i = 0; i < 44; i++) {
-      const a = i * 2.17, r = 5.5 + (i % 6) * .75;
-      const x = -1.2 + Math.cos(a) * r, z = -14 + Math.sin(a) * r * .82;
-      for (let j = 0; j < 3; j++) {
-        const blade = addMesh(g, new THREE.ConeGeometry(.09 + j * .015, 1.1 + (i % 3) * .35, 5), i % 4 ? grassMat : reedMat, x + (j - 1) * .16, .75, z + (j % 2) * .12);
-        blade.rotation.z = (j - 1) * .22;
-      }
-    }
-    // Distant mountain ranges with layered silhouettes and a few low islands.
-    addMountain(g, -49, -65, 18, 0x89828a, 15); addMountain(g, -25, -78, 22, 0x9b9098, 18);
-    addMountain(g, 4, -83, 19, 0x8d8792, 16); addMountain(g, 33, -73, 21, 0x7b7e89, 17); addMountain(g, 58, -57, 16, 0x6e7783, 14);
-    for (let i = 0; i < 5; i++) {
-      const x = -48 + i * 24, z = -48 - (i % 2) * 12;
-      addMesh(g, new THREE.IcosahedronGeometry(1, 3), mat(0x586a70, 1), x, -.2, z, 8 + (i % 3) * 2, .8, 5 + (i % 2) * 2);
-    }
-    // First light: a low sun, a broad atmospheric halo and restrained shafts of light.
-    const sunDisc = addMesh(g, new THREE.SphereGeometry(3.15, 40, 32), mats.warm, 15, 12.5, -91);
-    const halo = addSymbolRing(g, 15, 12.5, -91, 5.4, 0xe5c58e); halo.rotation.x = .2;
-    const sunGlow = new THREE.PointLight(0xffd7a0, 1.5, 95, 1.7); sunGlow.position.set(15, 11, -75); g.add(sunGlow);
-    // Broken bands of reflected first light stretch toward the visitor across the water.
-    const reflectionBands = [];
-    for (let i = 0; i < 9; i++) {
-      const width = .35 + (8-i)*.17, length = 2.5 + (i%3)*1.7;
-      const band = new THREE.Mesh(new THREE.PlaneGeometry(width, length), new THREE.MeshBasicMaterial({ color: 0xf1c88d, transparent: true, opacity: .075 + (i%3)*.018, depthWrite: false, side: THREE.DoubleSide }));
-      band.rotation.x = -Math.PI/2; band.position.set(14 - (i%2)*.35, -.22 + i*.001, -74 + i*5.4); g.add(band); reflectionBands.push(band);
-    }
-    const shafts = [];
-    for (let i = 0; i < 3; i++) {
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(5 + i * 2, 48, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xf6d9ad, transparent: true, opacity: .035, depthWrite: false, side: THREE.DoubleSide }));
-      beam.position.set(13 + i * 2.4, 7, -58 - i * 2); beam.rotation.z = -.18; beam.rotation.x = Math.PI; g.add(beam); shafts.push(beam);
-    }
-    // Quiet details to discover: a weathered circular stone aperture and a spiral-like carved stone.
-    const aperture = new THREE.Group(); aperture.position.set(8.2, .8, -19.5); aperture.rotation.y = -.28; g.add(aperture);
-    const apertureStone = mat(0x77736c, .92);
-    addMesh(aperture, new THREE.TorusGeometry(1.45, .22, 12, 64), apertureStone, 0, 1.45, 0);
-    addMesh(aperture, new THREE.BoxGeometry(.38, 2.9, .5), apertureStone, -1.45, 1.45, 0);
-    addMesh(aperture, new THREE.BoxGeometry(.38, 2.9, .5), apertureStone, 1.45, 1.45, 0);
-    const carvedStone = new THREE.Group(); carvedStone.position.set(-8.2, .45, -23); g.add(carvedStone);
-    addMesh(carvedStone, new THREE.DodecahedronGeometry(1.1, 1), mat(0x77736a, .95), 0, .2, 0, 1.15, .7, 1);
-    const carvedSpiral = new THREE.Mesh(new THREE.TorusKnotGeometry(.48, .035, 120, 8, 2, 5), mats.gold); carvedSpiral.position.set(0, 1.03, .02); carvedSpiral.rotation.x = .4; carvedStone.add(carvedSpiral);
-    // Small glints that drift above the waterline, not collectible objects.
-    const moteCount = 180, motePositions = new Float32Array(moteCount * 3);
-    for (let i = 0; i < moteCount; i++) { motePositions[i*3] = (Math.random()-.5)*46; motePositions[i*3+1] = .6+Math.random()*5; motePositions[i*3+2] = -8-Math.random()*38; }
-    const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions,3));
-    const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xf4d9a8, size: .075, transparent: true, opacity: .58, depthWrite: false })); g.add(motes);
-    scenes.push({ group: g, water, tree, sun: sunDisc, halo, sunGlow, shafts, reflectionBands, motes, aperture, carvedStone, camera: [0, 2.1, 4.8], look: [0, 2, -10], fog: 0xb5a0a0, density: .0055, background: 0x9c8e9b, light: 0xffd7a0, walkable: true });
+    // First light is staged over time: the world does not switch on, it becomes legible.
+    const sunGlow=new THREE.PointLight(0xffd39a,0,115,1.5); sunGlow.position.set(1,20,-92); g.add(sunGlow);
+    const dawnLight=new THREE.DirectionalLight(0xffd9ae,.0); dawnLight.position.set(-28,36,-45); g.add(dawnLight);
+    const haze=new THREE.Mesh(new THREE.PlaneGeometry(180,34),new THREE.MeshBasicMaterial({color:0xffd8b0,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide})); haze.position.set(0,7,-72); g.add(haze);
+    const moteCount=240, motePositions=new Float32Array(moteCount*3);
+    for(let i=0;i<moteCount;i++){motePositions[i*3]=(Math.random()-.5)*54;motePositions[i*3+1]=.5+Math.random()*8;motePositions[i*3+2]=-5-Math.random()*52;}
+    const moteGeo=new THREE.BufferGeometry();moteGeo.setAttribute('position',new THREE.BufferAttribute(motePositions,3));
+    const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:0xffe5bd,size:.045,transparent:true,opacity:.0,depthWrite:false}));g.add(motes);
+    scenes.push({group:g,water,plate,shore,grass,aperture,marker,glyph,thresholdGroup,thresholdMat,sunGlow,dawnLight,haze,motes,camera:[0,5.2,27],look:[0,7,-80],fog:0x9d9ba0,density:.0018,background:0x9a9ca2,light:0xffd9ae,walkable:true,storyStart:0});
   }
 
   // 02 — First Break: a sequence of thresholds and formed identity.
@@ -255,7 +236,7 @@ export function initializeWorld(canvas, onPause = () => {}) {
   let transitionStart = 0, transitionDuration = 3.2, elapsed = 0;
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   const keys = new Set();
-  const walker = { x: 0, y: 2.05, z: 10, yaw: 0, pitch: -.02, speed: 7.2, active: false };
+  const walker = { x: 0, y: 2.0, z: 27, yaw: 0, pitch: -.035, speed: 5.2, active: false };
   let dragging = false, lastPointerX = 0, lastPointerY = 0;
   const originDiscoveries = { aperture: false, spiral: false };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -265,8 +246,9 @@ export function initializeWorld(canvas, onPause = () => {}) {
   function setScene(index) {
     activeIndex = Math.max(0, Math.min(scenes.length - 1, index));
     const target = scenes[activeIndex];
+    if (activeIndex === 1) target.storyStart = elapsed;
     keys.clear();
-    if (activeIndex === 1) { walker.x = 0; walker.y = 2.05; walker.z = 4.8; walker.yaw = 0; walker.pitch = -.02; camera.position.set(walker.x, walker.y, walker.z); }
+    if (activeIndex === 1) { walker.x = 0; walker.y = 2.0; walker.z = 27; walker.yaw = 0; walker.pitch = -.035; camera.position.set(walker.x, walker.y, walker.z); }
     scenes.forEach((s, i) => { s.group.visible = i === activeIndex; });
     cameraFrom.copy(camera.position); cameraTarget.set(...target.camera);
     lookFrom.copy(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(30).add(camera.position));
@@ -315,13 +297,11 @@ export function initializeWorld(canvas, onPause = () => {}) {
         walker.x += (Math.sin(walker.yaw) * forward + Math.cos(walker.yaw) * sideways) / length * step;
         walker.z += (-Math.cos(walker.yaw) * forward + Math.sin(walker.yaw) * sideways) / length * step;
         // Keep exploration within the island and its immediate shoreline.
-        walker.x = clamp(walker.x, -12.5, 12.5); walker.z = clamp(walker.z, -31, 5.5);
-        const ellipse = (walker.x*walker.x)/(13.2*13.2) + ((walker.z+13)/21.5)**2;
-        if (ellipse > 1.04) { walker.x *= .985; walker.z += walker.z > -13 ? -.12 : .12; }
+        walker.x = clamp(walker.x, -24, 24); walker.z = clamp(walker.z, -25, 31);
         camera.position.set(walker.x, walker.y, walker.z);
         camera.rotation.order = "YXZ"; camera.rotation.set(walker.pitch, walker.yaw, 0);
-        if (current.aperture) { const d = Math.hypot(walker.x-current.aperture.position.x, walker.z-current.aperture.position.z); const glow = clamp(1-d/9,0,1); current.aperture.children[0].material.emissive?.setHex(0x8d7652); current.aperture.children[0].material.emissiveIntensity = glow*.45; if (d<3.1) originDiscoveries.aperture = true; }
-        if (current.carvedStone) { const d = Math.hypot(walker.x-current.carvedStone.position.x, walker.z-current.carvedStone.position.z); carvedSpiralPulse(current.carvedStone, elapsed, clamp(1-d/8,0,1)); if (d<3.0) originDiscoveries.spiral = true; }
+        if (current.aperture) { const d = Math.hypot(walker.x-current.aperture.position.x, walker.z-current.aperture.position.z); const glow = clamp(1-d/10,0,1); current.aperture.children[0].material.emissive = new THREE.Color(0x8d7652); current.aperture.children[0].material.emissiveIntensity = glow*.22; if (d<3.1) originDiscoveries.aperture = true; }
+        if (current.marker) { const d = Math.hypot(walker.x-current.marker.position.x, walker.z-current.marker.position.z); if(current.glyph.material) current.glyph.material.emissiveIntensity=.06+clamp(1-d/8,0,1)*.24; if(d<2.6) originDiscoveries.spiral=true; }
       } else {
         camera.position.lerpVectors(cameraFrom, cameraTarget, ease);
         const look = new THREE.Vector3().lerpVectors(lookFrom, lookTarget, ease);
@@ -329,6 +309,19 @@ export function initializeWorld(canvas, onPause = () => {}) {
         camera.position.x += pointer.x * .42; camera.position.y -= pointer.y * .22;
         look.x += pointer.x * 1.8; look.y -= pointer.y * .8;
         camera.lookAt(look);
+      }
+      if (activeIndex === 1) {
+        // The Origin's visual story: vastness, presence, awareness, then the first forms.
+        const age = Math.max(0, elapsed - transitionStart);
+        const reveal = clamp(age / 95, 0, 1);
+        if (current.sunGlow) current.sunGlow.intensity = .18 + reveal * 1.25 + Math.sin(elapsed*.12)*.035;
+        if (current.dawnLight) current.dawnLight.intensity = .22 + reveal * .78;
+        if (current.haze) current.haze.material.opacity = .035 + reveal * .12 + Math.sin(elapsed*.08)*.012;
+        if (current.motes) current.motes.material.opacity = .12 + reveal*.25;
+        if (current.thresholdMat) { current.thresholdMat.opacity = Math.max(0,(reveal-.58)/.42)*.58; current.thresholdMat.emissiveIntensity = Math.max(0,(reveal-.58)/.42)*.12; }
+        if (current.thresholdGroup) current.thresholdGroup.position.y = Math.max(0,(reveal-.58)/.42)*.18;
+        if (current.plate) current.plate.material.opacity = 1;
+        if (current.grass) current.grass.forEach((blade,i)=>{blade.rotation.z += Math.sin(elapsed*.75+i*.7)*.0007;});
       }
       if (current.water) {
         const p = current.water.geo.attributes.position, base = current.water.base;
