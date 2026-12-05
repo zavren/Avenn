@@ -270,6 +270,6 @@ export function initializeOrigin(canvas, onPause = () => {}) {
   return {
     setScene(index){ if(index===1){camera.position.set(0,2.2,18);yaw.value=0;pitch.value=-.055;elapsed=0;} },
     setPaused(value){paused=value;if(value&&document.pointerLockElement===canvas)document.exitPointerLock();},
-    destroy(){cancelAnimationFrame(frameId);window.removeEventListener('resize',resize);renderer.dispose();waterNormals.dispose();touchPad?.remove();}
+    destroy(){cancelAnimationFrame(frameId);window.removeEventListener('resize',resize);renderer.dispose();renderer.forceContextLoss?.();waterNormals.dispose();touchPad?.remove();}
   };
 }

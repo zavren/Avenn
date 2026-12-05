@@ -216,5 +216,5 @@ export function initializeWorld(canvas, onPause = () => {}) {
     renderer.render(scene, camera);
   }
   setScene(0); animate();
-  return { setScene, setPaused, destroy() { cancelAnimationFrame(frameId); window.removeEventListener("resize", resize); renderer.dispose(); } };
+  return { setScene, setPaused, destroy() { cancelAnimationFrame(frameId); window.removeEventListener("resize", resize); renderer.dispose(); renderer.forceContextLoss?.(); } };
 }

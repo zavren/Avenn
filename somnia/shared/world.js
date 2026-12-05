@@ -2,71 +2,92 @@ import { initializeWorld as initializeLegacy } from './world-legacy.js';
 import { initializeOrigin } from './origin.js';
 
 /*
- * Movement renderer lifecycle fix.
- * Each movement engine owns its WebGLRenderer. When switching between the
- * legacy sequence renderer and Origin, give the new renderer a fresh canvas
- * rather than trying to attach a second WebGL context to the old canvas.
+ * Renderer coordinator for Ephemera.
+ * Legacy renderer handles the prologue and Movements II-V plus epilogue.
+ * Origin renderer handles Movement I only.
+ *
+ * A fresh canvas is created when changing renderer engines because a canvas
+ * cannot safely be reused by a second WebGLRenderer after the first context
+ * has been disposed.
  */
-export function initializeWorld(canvas, onPause = () => {}) {
-  let activeCanvas = canvas;
-  let active = null;
-  let mode = null;
+export function initializeWorld(initialCanvas, onPause = () => {}) {
+  let canvas = initialCanvas;
+  let engine = null;
+  let engineName = null;
+  let currentIndex = 0;
+  let destroyed = false;
 
-  function switchTo(index) {
-    const wanted = index === 1 ? 'origin' : 'legacy';
+  function freshCanvas() {
+    const replacement = canvas.cloneNode(false);
+    replacement.width = Math.max(1, canvas.clientWidth || window.innerWidth);
+    replacement.height = Math.max(1, canvas.clientHeight || window.innerHeight);
+    canvas.replaceWith(replacement);
+    canvas = replacement;
+  }
 
-    if (wanted === mode && active) {
-      active.setScene?.(index);
-      return;
+  function disposeEngine() {
+    if (!engine) return;
+    try { engine.setPaused?.(true); } catch {}
+    try { engine.destroy?.(); } catch (error) {
+      console.warn('Ephemera renderer cleanup:', error);
     }
+    engine = null;
+    engineName = null;
+  }
 
-    if (active) {
-      try { active.destroy?.(); } catch (error) {
-        console.warn('Previous movement renderer cleanup failed:', error);
-      }
-
-      // A disposed Three.js renderer may still retain its WebGL context.
-      // Replacing the canvas guarantees a clean context for the next engine.
-      const replacement = activeCanvas.cloneNode(false);
-      replacement.width = activeCanvas.width;
-      replacement.height = activeCanvas.height;
-      activeCanvas.replaceWith(replacement);
-      activeCanvas = replacement;
-      active = null;
-    }
-
-    mode = wanted;
+  function createEngine(name, index) {
+    const init = name === 'origin' ? initializeOrigin : initializeLegacy;
     try {
-      active = wanted === 'origin'
-        ? initializeOrigin(activeCanvas, onPause)
-        : initializeLegacy(activeCanvas, onPause);
-      active?.setScene?.(index);
-      active?.setPaused?.(false);
+      engine = init(canvas, onPause);
+      engineName = name;
+      engine?.setScene?.(index);
+      engine?.setPaused?.(false);
+      return true;
     } catch (error) {
-      mode = null;
-      console.error('Could not initialise movement:', error);
-      throw error;
+      console.error(`Ephemera ${name} renderer failed:`, error);
+      disposeEngine();
+      return false;
     }
   }
 
-  // Start with the prologue renderer. Movement I is selected when index 1
-  // is requested by the experience navigation.
-  switchTo(0);
+  function select(index) {
+    if (destroyed) return;
+    currentIndex = Math.max(0, Math.min(6, Number(index) || 0));
+    const wanted = currentIndex === 1 ? 'origin' : 'legacy';
+
+    if (engine && engineName === wanted) {
+      engine.setScene?.(currentIndex);
+      return;
+    }
+
+    disposeEngine();
+    // Do not reuse a canvas after a WebGL renderer has owned it.
+    freshCanvas();
+
+    if (!createEngine(wanted, currentIndex)) {
+      // Fail visibly in the console, but keep the experience navigable by
+      // falling back to the original Build 01 renderer.
+      freshCanvas();
+      if (!createEngine('legacy', currentIndex)) {
+        const message = document.createElement('div');
+        message.className = 'world-render-error';
+        message.textContent = 'The 3D environment could not start. Please refresh the experience.';
+        canvas.parentElement?.appendChild(message);
+      }
+    }
+  }
+
+  // Start with the original renderer so the prologue remains available.
+  if (!createEngine('legacy', 0)) {
+    throw new Error('The original Ephemera renderer could not initialise.');
+  }
 
   return {
-    setScene(index) {
-      const safeIndex = Math.max(0, Math.min(6, Number(index) || 0));
-      switchTo(safeIndex);
-    },
-    setPaused(value) {
-      active?.setPaused?.(value);
-    },
+    setScene(index) { select(index); },
+    setPaused(value) { engine?.setPaused?.(value); },
     destroy() {
-      try { active?.destroy?.(); } catch (error) {
-        console.warn('Movement renderer cleanup failed:', error);
-      }
-      active = null;
-      mode = null;
+      destroyed = true;
+      disposeEngine();
     }
   };
 }
